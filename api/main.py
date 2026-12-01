@@ -1732,7 +1732,9 @@ def build_upkeep(r: dict, findings: list) -> dict:
         else:
             s = "YELLOW"
             prev = x.get("prior_filled")
-            note = (f"Last filled in {latest:%B} ({_plural(int(x['stores_filled'] or 0), 'store')}), nothing since."
+            filled = x["stores_filled"]  # the GM row is a "62 to 65" range when its four tabs differ
+            filled = f"{filled} stores" if isinstance(filled, str) else _plural(int(filled or 0), "store")
+            note = (f"Last filled in {latest:%B} ({filled}), nothing since."
                     if latest else "No values found.")
         MONTHLY.append({"sheet": sheet, "latest": _mon(x["latest_month"]) if x["latest_month"] else "None",
                         "n": _cell_text(x["stores_filled"]), "reach": "exceptions only" if kind == "exception" else f"{reach:%b %Y}",
