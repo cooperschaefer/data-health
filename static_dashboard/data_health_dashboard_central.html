@@ -147,6 +147,9 @@
   @media (max-width: 900px) { .cats { grid-template-columns: repeat(2, minmax(0,1fr)); } .grid2 { grid-template-columns: 1fr; } }
 
 /* ---- sheet fill-in suggestions ---- */
+.sg-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 12px; font-size: 13px; }
+.sg-pick label { font-weight: 600; }
+.sg-pick select { max-width: 100%; }
 .sg-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 12px; }
 .sg-count { color: var(--muted); font-size: 13px; margin-left: 4px; }
 .sg-strip { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
@@ -521,6 +524,11 @@ a { color: var(--accent); }
     <div class="panel" id="sgPanel">
       <h2>Suggested values for the Denver row</h2>
       <div class="hint">Check 16. Values for the 2024 LBS Keys sheet, built from the Xola seller and the sheet's own patterns. Select the cells you want, then copy and paste them into the row. The sheet columns run left to right, so cells that sit next to each other in the sheet paste in one go.</div>
+      <div class="sg-pick" id="sgPick">
+        <label for="sgSeller">Xola seller</label>
+        <select id="sgSeller"><option value="0">The Escape Game Denver (RiNO District), row 114</option></select>
+        <span class="sg-count" id="sgPickCount">1 of 1 sellers not in the sheet</span>
+      </div>
       <div class="sg-legend">
         <span><i style="border-color:var(--green)"></i>From Xola</span>
         <span><i style="border-color:var(--blue)"></i>Follows the sheet's pattern</span>

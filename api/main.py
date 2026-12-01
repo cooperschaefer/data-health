@@ -1527,7 +1527,7 @@ def _suggestions(x: dict) -> dict:
     }
     still = [c["h"] for c in cols if not c["cur"] and c["i"] not in sug]
     return {
-        "seller_id": x["seller_id"], "store": x.get("row_name") or city,
+        "seller_id": x["seller_id"], "seller_name": name, "store": x.get("row_name") or city,
         "row": (x["row_line"] + SHEET_ROW_OFFSET) if x.get("row_line") is not None else None,
         "cols": cols, "sug": {str(k): v for k, v in sug.items()}, "curNotes": {str(k): v for k, v in cur_notes.items()},
         "needsNotes": {str(k): v for k, v in needs.items()},
@@ -1540,8 +1540,12 @@ def build_store_setup(r: dict, findings: list) -> dict:
     sellers = r["sellers"]
     for s in sellers:
         s["s"] = "RED" if s["booking_rows"] else "YELLOW"
-    sg = [_suggestions(x) for x in r["suggest"]]
-    sg_by_id = {x["seller_id"]: x for x in sg}
+    sg_by_id: dict[str, dict] = {}
+    for x in r["suggest"]:  # first sheet-row match wins if the city join ever fans out
+        sg_by_id.setdefault(x["seller_id"], _suggestions(x))
+    # same order as the sellers table (taking bookings first), so SG_LIST[0] is the most urgent
+    order = {s["x_seller_id"]: k for k, s in enumerate(sellers)}
+    sg = sorted(sg_by_id.values(), key=lambda x: order.get(x["seller_id"], len(order)))
     taking = [s for s in sellers if s["booking_rows"]]
     if taking:
         s0 = taking[0]
@@ -1581,7 +1585,7 @@ def build_store_setup(r: dict, findings: list) -> dict:
             "detail": _list([f"{x['name']} ({x['booking_rows']} rows)" for x in unknown]),
             "hint": "Normally empty. Check whether the Xola seller table sync is behind.",
         })
-    return {"SELLERS": sellers, "SG": sg[0] if sg else None, "SG_ALL": [x["store"] for x in sg],
+    return {"SELLERS": sellers, "SG": sg[0] if sg else None, "SG_LIST": sg,
             "PLACEHOLDER": {"total": len(ph), "with_bookings": ph_booking, "unknown_sellers": unknown}}
 
 
@@ -1728,7 +1732,9 @@ def build_upkeep(r: dict, findings: list) -> dict:
         else:
             s = "YELLOW"
             prev = x.get("prior_filled")
-            note = (f"Last filled in {latest:%B} ({_plural(int(x['stores_filled'] or 0), 'store')}), nothing since."
+            filled = x["stores_filled"]  # the GM row is a "62 to 65" range when its four tabs differ
+            filled = f"{filled} stores" if isinstance(filled, str) else _plural(int(filled or 0), "store")
+            note = (f"Last filled in {latest:%B} ({filled}), nothing since."
                     if latest else "No values found.")
         MONTHLY.append({"sheet": sheet, "latest": _mon(x["latest_month"]) if x["latest_month"] else "None",
                         "n": _cell_text(x["stores_filled"]), "reach": "exceptions only" if kind == "exception" else f"{reach:%b %Y}",

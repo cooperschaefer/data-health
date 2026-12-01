@@ -257,7 +257,10 @@ function _applyPayload(d){
   D = d;
   ATTN = d.ATTN; TABLES = d.TABLES; STORES = d.STORES; MAPPROB = d.MAPPROB;
   NET = d.NET; RECON = d.RECON; REV = d.REV; UNMAPPED = d.UNMAPPED;
-  TTYPES = d.TTYPES; TG = d.TG; ORPHAN_T = d.ORPHAN_T; SG = d.SG;
+  TTYPES = d.TTYPES; TG = d.TG; ORPHAN_T = d.ORPHAN_T;
+  SG_LIST = d.SG_LIST || (d.SG ? [d.SG] : []);   // older cached payloads only carry SG
+  const sgWant = new URLSearchParams(location.search).get('sg');
+  SG = SG_LIST.find(x => x.seller_id === sgWant) || SG_LIST[0] || null;
   SLOT_ISSUES = d.SLOT_ISSUES; SLOT_MISMATCH = d.SLOT_MISMATCH; SHEET_COV = d.SHEET_COV; SHEET_COV_CLEAN = d.SHEET_COV_CLEAN; MONTHLY = d.MONTHLY;
   TP = d.TP;
 }
@@ -307,7 +310,7 @@ function renderStatic(){
       <td>${_e(s.seller_name)}<br><span style="color:var(--muted);font-size:12px">${_e(s.street_address)}</span></td>
       <td>${_md(s.created_in_xola)}</td>
       <td>${s.booking_rows ? `${s.booking_rows} rows, created ${_md(s.first_created)} to ${s.first_created && s.last_created && s.first_created.slice(5,7) === s.last_created.slice(5,7) ? +s.last_created.slice(8,10) : _md(s.last_created)}` : '0'}</td>
-      <td>${_md(s.first_arrival)}</td><td>${_usd(s.paid)}</td><td>${_e(s.possible_sheet_row || '(no match by city)')}</td></tr>`).join('')
+      <td>${_md(s.first_arrival)}</td><td>${_usd(s.paid)}</td><td>${_e(s.possible_sheet_row || '(no match by city)')}${SG_LIST.some(x => x.seller_id === s.x_seller_id) ? `<br><button class="copyid" onclick="pickSuggestion('${_e(s.x_seller_id)}', true)">Suggested values</button>` : ''}</td></tr>`).join('')
     : '<tr><td colspan="8" class="hintcell">Every Xola seller is in the store sheet.</td></tr>';
   const P = D.PLACEHOLDER;
   $('#phKpis').innerHTML = _kpi(P.total, 'Placeholder rows in the sheet')
@@ -527,7 +530,7 @@ DC_TILES_LIVE = r"""  // ---- numbers computed from the same data the dashboard 
   const tpTop = Object.keys(tpByProg).sort((a,b) => tpByProg[b] - tpByProg[a]);
 
   // tab = which tab opens; at = panel heading prefix (or #id) to scroll to
-  const sgc = {xola:0, pattern:0, confirm:0}; if (SG) Object.values(SG.sug).forEach(x => sgc[x.c]++);
+  const SG0 = SG_LIST[0] || null, sgc = {xola:0, pattern:0, confirm:0}; if (SG0) Object.values(SG0.sug).forEach(x => sgc[x.c]++);
   const T = [
     {cat:'Pipeline', title:'Table freshness', s:worst(TABLES.map(t => t.s)), num:`${fresh} / ${TABLES.length}`, unit:'tables refreshed in the last 24 hours', viz:segs(TABLES.map(t => t.s)), detail:`Oldest is ${oldest.name}, ${oldest.hrs} hours ago`, tab:'overview', at:'#tiles', dest:'Overview'},
     {cat:'Pipeline', title:'Data lag by source', s:worst(D.LAG.map(x => x.s)), num:String(lagMax), unit:`day${lagMax === 1 ? '' : 's'} behind at most`, viz:segs(D.LAG.map(x => x.s)), detail:`Aggregate runs through ${_md(aggLag.latest)}; bookings, NPS and reviews through ${_md(others[0])}${others.length && others[0] !== others[others.length-1] ? ' or later' : ''}`, tab:'overview', at:'#tiles', dest:'Overview'},
@@ -535,8 +538,8 @@ DC_TILES_LIVE = r"""  // ---- numbers computed from the same data the dashboard 
     {cat:'Revenue and volume', title:'Bookings vs aggregate', s:RECON.s, num:RECON.last == null ? '—' : RECON.last.toFixed(3), unit:'aggregate ÷ booking net paid', viz:RECON.ratio.filter(v => v != null).length > 1 ? spark(RECON.ratio.filter(v => v != null), 0.86, 1.0) : '<span class="dc-viz"></span>', detail:RECON.drift == null ? 'No overlapping days' : `${Math.abs(RECON.drift) <= .05 ? 'Within 5 points of' : (Math.abs(RECON.drift)*100).toFixed(1) + ' points off'} the 28-day average`, tab:'revenue', at:'Bookings vs aggregate', dest:'Revenue & volume'},
     {cat:'Revenue and volume', title:'Low-revenue stores', s:O.length ? 'YELLOW' : 'GREEN', num:String(O.length), unit:'stores under 40% of usual yesterday', viz:O.length ? rowbars(O.slice(0,6).map(o => o.ratio || 0.02)) : check, detail:O.length ? `${O[0].store} lowest at ${(O[0].ratio ?? 0).toFixed(2)} of its weekday average` : 'Every store within its usual range', tab:'revenue', at:"Yesterday's outliers", dest:'Revenue & volume'},
     {cat:'Revenue and volume', title:'Unattributed revenue', s:U.s, num:U.pct.toFixed(1) + '%', unit:'of Revel revenue is unknown', viz:bar([Math.max(U.pct, 0.4),'YELLOW'],[100 - Math.max(U.pct, 0.4),'GREY']), detail:`${plural(U.stores.length, 'store')} with unknown revenue above $0`, tab:'revenue', at:'Unattributed revenue', dest:'Revenue & volume'},
-    {cat:'Store setup', title:'Sellers not in the store sheet', s:taking.length ? 'RED' : SEL.length ? 'YELLOW' : 'GREEN', num:String(taking.length || SEL.length), unit:taking.length ? `Xola seller${taking.length>1?'s':''} taking bookings` : 'Xola sellers missing from the sheet', viz:SEL.length ? pills([`${SEL[0].booking_rows} booking rows`, _usd(SEL[0].paid)]) : check, detail:SEL.length ? `${SEL[0].seller_name}; add its ID to the ${SG ? SG.store + ' row' : 'store sheet'}` : 'Every Xola seller is in the store sheet', tab:'integrity', at:'Xola sellers not set up', dest:'Integrity'},
-    {cat:'Store setup', title:'Sheet fill-in suggestions', s:SG ? 'YELLOW' : 'GREEN', num:String(SG ? Object.keys(SG.sug).length : 0), unit:SG ? `values suggested for the ${SG.store} row` : 'rows waiting to be filled in', viz:SG ? bar([sgc.xola,'GREEN'],[sgc.pattern,'BLUE'],[sgc.confirm,'YELLOW']) : check, detail:SG ? `${sgc.xola} from Xola, ${sgc.pattern} from sheet patterns, ${sgc.confirm} to confirm. Select and copy them` : 'Nothing to fill in', tab:'integrity', at:'Suggested values for', dest:'Integrity'},
+    {cat:'Store setup', title:'Sellers not in the store sheet', s:taking.length ? 'RED' : SEL.length ? 'YELLOW' : 'GREEN', num:String(taking.length || SEL.length), unit:taking.length ? `Xola seller${taking.length>1?'s':''} taking bookings` : 'Xola sellers missing from the sheet', viz:SEL.length ? pills([`${SEL[0].booking_rows} booking rows`, _usd(SEL[0].paid)]) : check, detail:SEL.length ? `${SEL[0].seller_name}; add its ID to the ${SG0 ? SG0.store + ' row' : 'store sheet'}` : 'Every Xola seller is in the store sheet', tab:'integrity', at:'Xola sellers not set up', dest:'Integrity'},
+    {cat:'Store setup', title:'Sheet fill-in suggestions', s:SG0 ? 'YELLOW' : 'GREEN', num:String(SG0 ? Object.keys(SG0.sug).length : 0), unit:SG0 ? `values suggested for the ${SG0.store} row${SG_LIST.length > 1 ? ` (+${SG_LIST.length - 1} more seller${SG_LIST.length > 2 ? 's' : ''})` : ''}` : 'rows waiting to be filled in', viz:SG0 ? bar([sgc.xola,'GREEN'],[sgc.pattern,'BLUE'],[sgc.confirm,'YELLOW']) : check, detail:SG0 ? `${sgc.xola} from Xola, ${sgc.pattern} from sheet patterns, ${sgc.confirm} to confirm. Select and copy them` : 'Nothing to fill in', tab:'integrity', at:'Suggested values for', dest:'Integrity'},
     {cat:'Integrity', title:'Aggregate table integrity', s:A.s, num:String((A.duplicate_store_days||0) + (A.null_revenue_rows_7d||0)), unit:'duplicate store-days or null revenue rows', viz:A.s === 'GREEN' ? check : bar([A.duplicate_store_days,'RED'],[A.null_revenue_rows_7d,'YELLOW']), detail:'agg_stores_day, last 7 days', tab:'integrity', at:'Aggregate integrity', dest:'Integrity'},
     {cat:'Integrity', title:'Bookings integrity', s:B.s, num:String(bkFlags), unit:'rows flagged in 30 days', viz:bkFlags ? bar([B.refund_exceeds_paid,'YELLOW'],[B.orphan_store_rows,'RED'],[B.null_amount_paid + B.duplicate_ids + B.null_store,'ORANGE']) : check, detail:`${B.refund_exceeds_paid} refunds larger than amount paid, ${B.orphan_store_rows} rows with an orphan store key`, tab:'integrity', at:'Bookings integrity', dest:'Integrity'},
     {cat:'Reviews', title:'Review coverage', s:D.COV_S, num:String(gaps), unit:'store and platform gaps', viz:bar([mapProblems,'RED'],[stale,'YELLOW'],[cells-gaps,'GREEN']), detail:`${mapProblems} need a mapping fix, ${stale} stopped receiving reviews`, tab:'reviews', at:'Review coverage matrix', dest:'Reviews'},
@@ -579,7 +582,7 @@ def main() -> None:
         "let TG = {}, ORPHAN_T = [];\nfunction tflags(store){ return TG[store.n] || {}; }\n",
         "target flags (TG_*) → from the API",
     )
-    html = _replace_once(html, r"const SG = \{\"row\".*?\};\n", "let SG = null;\n", "SG suggestions → from the API")
+    html = _replace_once(html, r"const SG = \{\"row\".*?\};\n", "let SG = null, SG_LIST = [];\n", "SG suggestions → from the API")
     html = _replace_once(
         html,
         r"const SLOT_ISSUES = \[.*?\nconst MONTHLY = \[.*?\n\];\n",
@@ -632,7 +635,8 @@ def main() -> None:
         "const p = new URLSearchParams({concept:state.concept, win:state.win});",
         "const p = new URLSearchParams({concept:state.concept, win:state.win});\n"
         "  const tm = new URLSearchParams(location.search).get('tmonth'); if (tm) p.set('tmonth', tm);\n"
-        "  if (TP.days !== TP.default) p.set('tpdays', TP.days);",
+        "  if (TP.days !== TP.default) p.set('tpdays', TP.days);\n"
+        "  if (SG && SG !== SG_LIST[0]) p.set('sg', SG.seller_id);",
         "Share URL keeps a non-default target month",
     )
     html = _replace_text(html, "renderAttn();\n\n/* ---------- line charts", "\n/* ---------- line charts", "defer renderAttn()")
@@ -660,16 +664,36 @@ def main() -> None:
         "function renderSuggestions(){\n"
         "  if (!SG) {\n"
         "    $('#sgTitle').textContent = 'Suggested values for new store rows';\n"
-        "    $$('#sgPanel .sg-legend, #sgPanel .sg-tools, #sgPanel .sg-strip, #sgPanel .sg-info, #sgPanel .sg-groups').forEach(e => e.style.display = 'none');\n"
+        "    $$('#sgPanel .sg-pick, #sgPanel .sg-legend, #sgPanel .sg-tools, #sgPanel .sg-strip, #sgPanel .sg-info, #sgPanel .sg-groups').forEach(e => e.style.display = 'none');\n"
         "    $('#sgNeeds').textContent = 'No Xola sellers are missing from the store sheet, so there is nothing to fill in.';\n"
         "    return;\n"
         "  }\n"
         "  $('#sgTitle').textContent = `Suggested values for the ${SG.store} row`;\n"
         "  SG.row = SG.row || '?';\n"
+        "  const pk = $('#sgSeller'), k0 = SG_LIST.indexOf(SG);\n"
+        "  pk.innerHTML = SG_LIST.map((x, k) => `<option value=\"${k}\"${k === k0 ? ' selected' : ''}>${_e(x.seller_name || x.store)}${x.row && x.row !== '?' ? `, row ${x.row}` : ', no sheet row yet'}</option>`).join('');\n"
+        "  pk.disabled = SG_LIST.length < 2;\n"
+        "  pk.onchange = () => pickSuggestion(SG_LIST[+pk.value].seller_id);\n"
+        "  $('#sgPickCount').textContent = `${k0 + 1} of ${SG_LIST.length} seller${SG_LIST.length > 1 ? 's' : ''} not in the sheet`;\n"
+        "  $('#sgInfo').textContent = 'Select a cell to see why it is suggested.';\n"
         "  const sug = SG.sug, cols = SG.cols",
         "suggestion strip → renderSuggestions()",
     )
-    html = _replace_once(html, r"  render\(\); update\(\);\n\}\)\(\);\n", "  render(); update();\n}\n", "close renderSuggestions()")
+    html = _replace_once(
+        html, r"  render\(\); update\(\);\n\}\)\(\);\n",
+        "  if (SG.row === '?') $('#sgNeeds').innerHTML = '<b>Still needs your input:</b> ' + esc(SG.stillNeeds) + '. No sheet row matches '\n"
+        "    + esc(SG.store) + ' by city name, so find or add the row first, then paste starting in that row.';\n"
+        "  render(); update();\n}\n"
+        "// switch the suggestion strip to another unmatched seller (picker, sellers table button, ?sg= share links)\n"
+        "function pickSuggestion(id, scroll){\n"
+        "  const x = SG_LIST.find(y => y.seller_id === id); if (!x) return;\n"
+        "  SG = x; renderSuggestions();\n"
+        "  const q = new URLSearchParams(location.search); if (x === SG_LIST[0]) q.delete('sg'); else q.set('sg', id);\n"
+        "  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));\n"
+        "  if (scroll) $('#sgPanel').scrollIntoView({behavior:'smooth', block:'start'});\n"
+        "}\n",
+        "close renderSuggestions() + pickSuggestion()",
+    )
     html = _replace_text(html, "in the file you uploaded", "in the sheet as of its last sync", "suggestion copy: sheet, not upload", count=3)
     html = _replace_text(html, "keep their value from the uploaded file", "keep their value from the sheet's last sync", "suggestion copy: range toast")
     html = _replace_text(
