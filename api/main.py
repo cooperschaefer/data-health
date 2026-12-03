@@ -10,6 +10,10 @@ Endpoints:
         ?live=1                             (skip the S3 cache for the default view)
   GET /api/data-health/checks/{section}   → one section's slice of the payload
                                             (debugging / curl; see SECTIONS)
+  GET  /api/refresh-hub                   → Data Refresh: the dashboards, their notes,
+                                            the current run and each one's last refresh
+  POST /api/refresh-hub/run               → start a refresh of the ticked dashboards
+                                            (refresh admins only; see api/refresh_hub.py)
 
 Run locally:  python -m uvicorn api.main:app --reload
 
@@ -147,7 +151,7 @@ app = FastAPI(title="TEG Data Health API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],  # POST: Data Refresh (local dev calls cross-origin)
     allow_headers=["*"],
 )
 
@@ -2090,6 +2094,11 @@ def section_route(section: str, target_month: Optional[str] = Query(None, patter
 
 
 app.include_router(api)
+
+# Data Refresh: refresh other dashboards from this one (api/refresh_hub.py).
+# Same sign-in check; the router decides who may start a run.
+from api import refresh_hub  # noqa: E402 — needs _require_user, defined above
+app.include_router(refresh_hub.build_router(_require_user))
 
 
 # ---------------------------------------------------------------------------

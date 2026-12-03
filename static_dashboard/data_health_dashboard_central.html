@@ -305,6 +305,49 @@ a { color: var(--accent); }
 @media (max-width: 1000px) { .dc { overflow: auto; } .dc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 190px; flex: none; } }
 @media (max-width: 560px) { .dc-grid { grid-template-columns: 1fr; } }
 
+
+/* ============ DATA REFRESH: refresh other dashboards ============ */
+.dr { overflow: auto; }
+.dr-body { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 28px 32px; display: flex; flex-direction: column; gap: 14px; }
+.dr-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; background: var(--solid); color: var(--text); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); }
+.dr-bar button { border-radius: 9999px; padding: 8px 16px; font: 600 13.5px var(--font-body); cursor: pointer; background: transparent; color: var(--text); border: 1px solid var(--border); }
+.dr-bar button:hover:not(:disabled) { border-color: var(--accent); }
+.dr-bar button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); padding: 9px 20px; }
+.dr-bar button:disabled { opacity: .45; cursor: not-allowed; }
+.dr-bar .dr-count { color: var(--muted); font-size: 13px; }
+#drMsg { display: flex; flex-direction: column; gap: 8px; }
+#drMsg:empty { display: none; }
+.dr-msg { padding: 12px 16px; border-radius: 14px; background: var(--panel); color: var(--text); border: 1px solid var(--border); font-size: 13.5px; }
+.dr-msg.err { border-color: var(--red); box-shadow: 0 0 0 1px var(--red) inset; }
+.dr-msg b { font-weight: 700; }
+.dr-sec h3 { margin: 10px 4px 4px; font: 400 26px/1.1 var(--font-head); color: #fff; text-shadow: 0 2px 16px rgba(40,30,140,.25); }
+.dr-sec > p { margin: 0 4px 10px; color: rgba(255,255,255,.92); font-size: 13.5px; max-width: 820px; }
+.dr-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .dr-list { grid-template-columns: 1fr; } .dr-body { padding: 0 16px 24px; } }
+.dr-row { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 14px 16px; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
+.dr-row.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.dr-row > input { margin: 3px 0 0; width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+.dr-row > input:disabled { cursor: not-allowed; }
+.dr-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.dr-top { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
+.dr-name { font-weight: 700; font-size: 15px; cursor: pointer; }
+.dr-top a { font-size: 12.5px; font-weight: 600; text-decoration: none; }
+.dr-top a:hover { text-decoration: underline; }
+.dr-sched { color: var(--muted); font-size: 12.5px; flex-basis: 100%; }
+.dr-notes { font-size: 13px; line-height: 1.45; opacity: .9; }
+.dr-foot { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+.dr-lambda { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; cursor: pointer; }
+.dr-lambda input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; cursor: pointer; }
+.dr-lambda.off { color: var(--muted); font-weight: 500; cursor: default; }
+.dr-last.bad { color: var(--red); }
+.dr-status { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 600; padding: 7px 10px; border-radius: 10px; background: var(--panel2); }
+.dr-status .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--grey); flex: none; align-self: center; }
+.dr-status[data-s="lambda"] .dot, .dr-status[data-s="settling"] .dot, .dr-status[data-s="invalidating"] .dot { background: var(--blue); animation: drpulse 1.2s ease-in-out infinite; }
+.dr-status[data-s="done"] .dot { background: var(--green); }
+.dr-status[data-s="failed"] .dot, .dr-status[data-s="stopped"] .dot { background: var(--red); }
+.dr-status span { font-weight: 500; color: var(--muted); }
+@keyframes drpulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .dr-status .dot { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -321,7 +364,7 @@ a { color: var(--accent); }
   <div class="hero-copy">
     <h1>Everything is on time.<br>Fifteen things need a look.</h1>
     <p>The last build finished at 10:38 CT. Four issues are red and eleven are yellow, including five open stores with no slots and a new Denver seller that isn't in the store sheet yet.</p>
-    <div class="cta-row"><button class="cta cta-central" id="btnCentral" aria-haspopup="dialog">Data Central</button><button class="cta" id="btnReview">Review the issues</button></div>
+    <div class="cta-row"><button class="cta cta-central" id="btnCentral" aria-haspopup="dialog">Data Central</button><button class="cta" id="btnReview">Review the issues</button><button class="cta cta-central" id="btnRefresh" aria-haspopup="dialog">Data Refresh</button></div>
     <div class="sub"><span class="badge">TEG + GBGS &middot; 90 active stores</span> <span class="badge">TEG_PROD.DW</span> <span class="badge">Checked 12:35 PM CT</span></div>
   </div>
   
@@ -1377,6 +1420,168 @@ document.getElementById('btnReview').onclick = () => {
   document.getElementById('dcTheme').onclick = () => document.getElementById('btnTheme').click();
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && dc.classList.contains('open')) { close(); if (lastFocus) lastFocus.focus(); } });
   if (new URLSearchParams(location.search).get('view') === 'central') open();
+})();
+</script>
+
+
+<div class="dc dr" id="dr" role="dialog" aria-modal="true" aria-labelledby="drTitle">
+  <div class="dc-head">
+    <span class="dc-brand" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <div class="dc-titles"><h2 id="drTitle">Data Refresh</h2><p>Refresh other dashboards now, e.g. after a dbt run finishes late. Tick the ones to refresh, then press Refresh.</p></div>
+    <span class="dc-spacer"></span>
+    <button class="dc-ghost" id="drTheme">Light / Dark</button>
+    <button class="dc-solid" id="drClose">Back to dashboard</button>
+  </div>
+  <div class="dr-body">
+    <div class="dr-bar">
+      <button id="drAll">Select all</button>
+      <button id="drLambdaOnly">Select the Lambda-built ones</button>
+      <button id="drNone">Clear</button>
+      <span class="dc-spacer"></span>
+      <span class="dr-count" id="drCount"></span>
+      <button class="primary" id="drGo" disabled>Refresh</button>
+    </div>
+    <div id="drMsg"></div>
+    <div id="drSections"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- Data Refresh mock API (replaced by build_dashboard.py) ---------- */
+const DR_MOCK = {"email":"you@theescapegame.com","can_run":true,"simulated":true,"run":null,"dashboards":[
+  {"key":"executive-view","name":"Executive View","url":"#","lambda":"tf-executive-view-dashboard-refresh","mode":"lambda","schedule":"6 times a day, about 1.5 hours after each dbt run, plus early-morning retries","notes":"The page reads the pre-built yearly files (this year and the two before). Its Lambda rebuilds all three and can take several minutes.","last":{"at":"2026-12-02T15:12:09+00:00","by":"you@theescapegame.com","ok":true,"ran_lambda":true,"message":""}},
+  {"key":"same-store-sales","name":"Same Store Sales","url":"#","lambda":"tf-same-store-sales-refresh","mode":"lambda","schedule":"Daily at 2 AM","notes":"The default view (no filters) comes from the pre-built file; Apply and share links query live.","last":null},
+  {"key":"chippy","name":"Chippy","url":"#","lambda":"tf-chippy-dashboard-refresh","mode":"lambda","settle":300,"schedule":"Daily at midnight and 5:35 AM","notes":"The API serves the pre-built files and keeps them in memory for 5 minutes, so the hub waits 5 minutes after the Lambda before clearing the cache.","last":{"at":"2026-12-01T20:40:00+00:00","by":"you@theescapegame.com","ok":false,"ran_lambda":true,"message":"Its refresh Lambda failed: Snowflake timeout; cache not cleared"}},
+  {"key":"ops-snapshot","name":"OPS Snapshot","url":"#","lambda":"tf-ops-snapshot-dashboard-refresh","mode":"cache","schedule":"Daily at 2 AM","notes":"Every tab queries Snowflake live; CloudFront keeps answers for an hour. Its refresh Lambda writes cache files that nothing reads, so running it changes nothing; clearing the cache is the whole refresh.","last":null},
+  {"key":"nps-tracker","name":"NPS Tracker","url":"#","lambda":null,"mode":"cache","schedule":null,"notes":"No refresh Lambda. Queries Snowflake live, but the API also keeps results in memory for 5 minutes.","last":null}
+]};
+async function drApi(method, path, body){
+  if (method === 'GET') return JSON.parse(JSON.stringify(DR_MOCK));
+  const now = new Date().toISOString();
+  return {run: {id:'mock', by:DR_MOCK.email, started_at:now, finished_at:now, status:'done', simulated:true,
+    items: body.items.map(i => ({key:i.key, name:DR_MOCK.dashboards.find(d => d.key === i.key).name, run_lambda:i.run_lambda, status:'done', message:'Mockup: nothing was refreshed', lambda_seconds:i.run_lambda ? 41 : null}))}};
+}
+/* ---------- end Data Refresh mock ---------- */
+
+(function(){
+  const dr = document.getElementById('dr'), $d = id => document.getElementById(id);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  let H = null, err = '';            // the last GET /api/refresh-hub; the last error to show
+  const sel = new Set(), lam = {};   // ticked dashboards; per-dashboard "run its Lambda" choice
+  let pollT = null, lastFocus = null, starting = false;
+
+  const when = iso => iso ? new Date(iso).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '';
+  const who = e => esc(String(e || '').split('@')[0]);
+  const running = () => !!(H && H.run && H.run.status === 'running');
+  const lamOn = d => !!d.lambda && (lam[d.key] ?? d.mode === 'lambda');
+  const STATUS = {queued:'Waiting to start', lambda:'Running its refresh Lambda', settling:'Waiting 5 minutes for the API’s memory to expire',
+                  invalidating:'Clearing the cache', done:'Refreshed', failed:'Failed', stopped:'Stopped'};
+
+  function row(d){
+    const item = H.run && H.run.items.find(i => i.key === d.key);
+    const off = !H.can_run || running();
+    const lamCtl = !d.lambda ? '<span class="dr-lambda off">No refresh Lambda</span>'
+      : `<label class="dr-lambda"><input type="checkbox" data-lam="${esc(d.key)}" ${lamOn(d) ? 'checked' : ''} ${off ? 'disabled' : ''}> Run its refresh Lambda first${d.mode === 'cache' ? ' (not needed)' : d.settle ? ', then wait 5 min' : ''}</label>`;
+    const L = d.last;
+    const last = !L ? '<span class="dr-last">Not refreshed from here yet</span>'
+      : `<span class="dr-last${L.ok ? '' : ' bad'}" title="${esc(L.message)}">Last from here: ${when(L.at)} by ${who(L.by)}${L.ran_lambda ? ', with Lambda' : ''}${L.ok ? '' : ' (failed)'}</span>`;
+    let status = '';
+    if (item) {
+      const secs = item.lambda_seconds != null && item.status !== 'lambda' ? ` (Lambda took ${item.lambda_seconds}s)` : '';
+      status = `<div class="dr-status" data-s="${esc(item.status)}"><i class="dot"></i>${STATUS[item.status] || esc(item.status)}${secs}${item.message ? ` <span>${esc(item.message)}</span>` : ''}</div>`;
+    }
+    return `<div class="dr-row${sel.has(d.key) ? ' sel' : ''}">
+      <input type="checkbox" id="dr-${esc(d.key)}" data-key="${esc(d.key)}" ${sel.has(d.key) ? 'checked' : ''} ${off ? 'disabled' : ''}>
+      <div class="dr-main">
+        <div class="dr-top"><label class="dr-name" for="dr-${esc(d.key)}">${esc(d.name)}</label><a href="${esc(d.url)}" target="_blank" rel="noopener">Open ↗</a>${d.schedule ? `<span class="dr-sched">Runs on its own: ${esc(d.schedule)}</span>` : ''}</div>
+        <div class="dr-notes">${esc(d.notes)}</div>
+        <div class="dr-foot">${lamCtl}${last}</div>
+        ${status}
+      </div>
+    </div>`;
+  }
+
+  function render(){
+    const msgs = [];
+    if (H) {
+      const groups = [
+        ['lambda', 'Built by a refresh Lambda', 'These pages show what a refresh Lambda pre-built. Refreshing runs that Lambda, waits for it to finish, then clears the dashboard’s CloudFront cache.'],
+        ['cache', 'Live: clearing the cache is the refresh', 'These query Snowflake live whenever CloudFront doesn’t have a copy, so clearing CloudFront’s cache makes the next page load fetch fresh data.'],
+      ];
+      $d('drSections').innerHTML = groups.map(([m, h, p]) => {
+        const ds = H.dashboards.filter(d => d.mode === m);
+        return ds.length ? `<section class="dr-sec"><h3>${h}</h3><p>${p}</p><div class="dr-list">${ds.map(row).join('')}</div></section>` : '';
+      }).join('');
+      if (!H.can_run) msgs.push(`<div class="dr-msg">You can see what a refresh does for each dashboard, but only refresh admins can start one${H.email ? ` (you’re signed in as ${esc(H.email)})` : ''}.</div>`);
+      if (H.simulated) msgs.push('<div class="dr-msg">Local dev: refreshes are simulated, and nothing in AWS is touched.</div>');
+      const r = H.run;
+      if (r) {
+        const n = r.items.length, ok = r.items.filter(i => i.status === 'done').length;
+        const txt = r.status === 'running'
+          ? `<b>Refreshing ${n} dashboard${n > 1 ? 's' : ''}</b>, started ${when(r.started_at)} by ${who(r.by)}. You can close this page; the refresh keeps going.`
+          : `<b>Last run:</b> ${ok} of ${n} refreshed, finished ${when(r.finished_at || r.started_at)}, started by ${who(r.by)}.${r.status === 'stopped' ? ' The runner stopped before it finished.' : ''}`;
+        msgs.push(`<div class="dr-msg${r.status === 'running' || ok === n ? '' : ' err'}" role="status">${txt}</div>`);
+      }
+    }
+    if (err) msgs.push(`<div class="dr-msg err" role="alert">${esc(err)}</div>`);
+    $d('drMsg').innerHTML = msgs.join('');
+    const busy = !H || running() || !H.can_run;
+    ['drAll', 'drLambdaOnly', 'drNone'].forEach(id => $d(id).disabled = busy);
+    const k = sel.size, withL = H ? H.dashboards.filter(d => sel.has(d.key) && lamOn(d)).length : 0;
+    $d('drCount').textContent = k ? `${k} selected${withL ? `, ${withL} will run a Lambda` : ''}` : 'None selected';
+    $d('drGo').disabled = busy || !k || starting;
+    $d('drGo').textContent = running() ? 'Refreshing…' : k ? `Refresh ${k}` : 'Refresh';
+  }
+
+  async function load(){
+    clearTimeout(pollT);
+    try { H = await drApi('GET', '/api/refresh-hub'); err = ''; }
+    catch (e) { err = 'Could not load the dashboard list: ' + e.message; }
+    render();
+    if (dr.classList.contains('open') && (running() || (err && H))) pollT = setTimeout(load, 4000);
+  }
+
+  async function go(){
+    const items = H.dashboards.filter(d => sel.has(d.key)).map(d => ({key: d.key, run_lambda: lamOn(d)}));
+    const lamN = items.filter(i => i.run_lambda).length;
+    if (!confirm(`Refresh ${items.length} dashboard${items.length > 1 ? 's' : ''}${lamN ? `, running ${lamN} refresh Lambda${lamN > 1 ? 's' : ''}` : ''}?`)) return;
+    starting = true; render();
+    try { H.run = (await drApi('POST', '/api/refresh-hub/run', {items})).run; sel.clear(); err = ''; }
+    catch (e) { err = 'Could not start the refresh: ' + e.message; }
+    starting = false; render();
+    if (running()) { clearTimeout(pollT); pollT = setTimeout(load, 3000); }
+  }
+
+  $d('drSections').addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.key) t.checked ? sel.add(t.dataset.key) : sel.delete(t.dataset.key);
+    else if (t.dataset.lam) lam[t.dataset.lam] = t.checked;
+    else return;
+    render();
+  });
+  $d('drAll').onclick = () => { H.dashboards.forEach(d => sel.add(d.key)); render(); };
+  $d('drLambdaOnly').onclick = () => { sel.clear(); H.dashboards.filter(d => d.mode === 'lambda').forEach(d => sel.add(d.key)); render(); };
+  $d('drNone').onclick = () => { sel.clear(); render(); };
+  $d('drGo').onclick = go;
+
+  const bg = () => [document.querySelector('.hero'), document.querySelector('.wrap')];
+  function open(){
+    lastFocus = document.activeElement; dr.classList.add('open'); document.body.style.overflow = 'hidden';
+    bg().forEach(n => n && (n.inert = true));
+    $d('drClose').focus({preventScroll: true});
+    render(); load();
+  }
+  function close(){
+    dr.classList.remove('open'); document.body.style.overflow = ''; clearTimeout(pollT);
+    bg().forEach(n => n && (n.inert = false));
+    if (lastFocus) lastFocus.focus();
+  }
+  $d('btnRefresh').onclick = open;
+  $d('drClose').onclick = close;
+  $d('drTheme').onclick = () => document.getElementById('btnTheme').click();
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dr.classList.contains('open')) close(); });
+  // After every script has run: the live build defines drApi's helpers (API_BASE, _authHeaders) further down.
+  if (new URLSearchParams(location.search).get('view') === 'refresh') document.addEventListener('DOMContentLoaded', open);
 })();
 </script>
 

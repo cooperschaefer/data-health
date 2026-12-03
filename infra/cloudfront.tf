@@ -51,11 +51,14 @@ resource "aws_cloudfront_distribution" "dashboard" {
   # this dashboard is filter-heavy (many distinct querystrings = mostly
   # cache misses anyway) or drop it if the API is cheap and freshness
   # matters more than Lambda invocation count.
+  # All methods so Data Refresh's POST reaches the API (CloudFront has no
+  # GET+POST-only set). Only GET/HEAD are cached, and the refresh-hub routes
+  # send no-store.
   ordered_cache_behavior {
     path_pattern           = "/api/*"
     target_origin_id       = "lambda-api"
     viewer_protocol_policy = "redirect-to-https"
-    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
+    allowed_methods        = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
     cached_methods         = ["GET", "HEAD"]
     compress               = true
 
