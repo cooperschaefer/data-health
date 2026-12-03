@@ -29,6 +29,10 @@ resource "aws_lambda_function" "api" {
       COGNITO_USER_POOL_ID = var.shared_cognito_pool_id
       # The API serves the refresh Lambda's cache from here, behind auth
       CACHE_BUCKET = local.bucket_name
+      # Data Refresh (infra/refresh_hub.tf, api/refresh_hub.py)
+      SITE_BUCKET        = local.bucket_name
+      REFRESH_HUB_RUNNER = local.refresh_hub_function
+      REFRESH_HUB_ADMINS = join(",", var.refresh_hub_admins)
     }
   }
 }

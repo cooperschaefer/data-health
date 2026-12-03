@@ -558,6 +558,26 @@ DC_TILES_LIVE = r"""  // ---- numbers computed from the same data the dashboard 
 """
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Data Refresh (api/refresh_hub.py). The overlay's script calls drApi() only
+# on clicks, after the page has loaded, so API_BASE / _authHeaders /
+# _reauthenticate (defined in the scripts injected later) exist by then.
+# ─────────────────────────────────────────────────────────────────────────────
+DR_API_LIVE = r"""/* Data Refresh: live API (api/refresh_hub.py) */
+async function drApi(method, path, body){
+  const res = await fetch(API_BASE + path, {
+    method, cache: 'no-store',
+    headers: Object.assign(body ? {'Content-Type': 'application/json'} : {}, _authHeaders()),
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 401) { _reauthenticate(); throw new Error('Your sign-in expired'); }
+  let data = null; try { data = await res.json(); } catch (_) {}
+  if (!res.ok) throw new Error((data && data.detail) || ('HTTP ' + res.status));
+  return data;
+}
+"""
+
+
 def main() -> None:
     if not SRC.exists():
         sys.exit(f"Source not found: {SRC}\n"
@@ -765,6 +785,15 @@ def main() -> None:
     html = _replace_text(html, '<input type="checkbox" id="showAll"> Show all 90 stores', '<input type="checkbox" id="showAll"> Show all <span id="storeN">90</span> stores', "show-all label")
     steps.append("Replaced:  hard-coded hero, banner, categories, tables and KPI blocks with live containers")
 
+    # ── Step 4b: Data Refresh mock API → the live /api/refresh-hub routes ────
+    html = _replace_once(
+        html,
+        r"/\* ---------- Data Refresh mock API \(replaced by build_dashboard\.py\) ---------- \*/\n.*?/\* ---------- end Data Refresh mock ---------- \*/\n",
+        DR_API_LIVE,
+        "Data Refresh mock API",
+    )
+    steps.append("Replaced:  Data Refresh mock API with the live /api/refresh-hub calls")
+
     # ── Step 5: live loader + initDashboard(), then the Cognito gate ─────────
     if "</body>" not in html:
         sys.exit("ERROR: could not find </body> — is this the right source file?")
@@ -772,7 +801,7 @@ def main() -> None:
     steps.append("Injected:  live loader (authenticated API, cache served by the API, visible errors) + initDashboard()")
     steps.append("Injected:  Cognito auth-gate script before </body>")
 
-    leftovers = [s for s in ("mulberry(si", "const ATTN = [", "const NPS_UNM = [", "const TP = {", "TG_EXCEPT", "Fifteen things", "NEWSTORES.has") if s in html]
+    leftovers = [s for s in ("mulberry(si", "const ATTN = [", "const NPS_UNM = [", "const TP = {", "TG_EXCEPT", "Fifteen things", "NEWSTORES.has", "DR_MOCK") if s in html]
     if leftovers:
         sys.exit(f"ERROR: mock data still present after the build: {leftovers}")
 
