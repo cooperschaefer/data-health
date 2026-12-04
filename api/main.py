@@ -6,7 +6,8 @@ one payload for the whole dashboard.
 Endpoints:
   GET /health                             → liveness check
   GET /api/data-health/dashboard          → every check, shaped for the page
-        ?target_month=YYYY-MM               (Targets tab month; default = next month)
+        ?target_month=YYYY-MM               (Targets tab month; default = this month
+                                             before the 15th, next month from the 15th)
         ?live=1                             (skip the S3 cache for the default view)
   GET /api/data-health/checks/{section}   → one section's slice of the payload
                                             (debugging / curl; see SECTIONS)
@@ -948,8 +949,13 @@ def _clean(v):
 
 
 def _target_month(value: Optional[str], today: date) -> date:
-    """`YYYY-MM` (or a full date) → the 1st of that month; default next month."""
+    """`YYYY-MM` (or a full date) → the 1st of that month. Default: this month
+    before the 15th (early in a month, next month's targets aren't due yet),
+    next month from the 15th on. The page's default pick follows the same rule
+    and adopts whatever month this returns."""
     if not value:
+        if today.day < 15:
+            return today.replace(day=1)
         return (today.replace(day=1) + timedelta(days=32)).replace(day=1)
     try:
         return date.fromisoformat(value + "-01" if len(value) == 7 else value).replace(day=1)
@@ -1625,7 +1631,9 @@ def build_targets(r: dict, findings: list, stores: list[dict]) -> dict:
                         + ", ".join(c["label"].lower().replace(" target", "") for c in none)) if none else
                        f"{len(partial)} of {len(cards)} target types are only partly loaded for {tm:%B}",
             "detail": "Loaded so far: " + (", ".join(f"{c['label'].lower()} {c['ok']}/{c['app']}" for c in partial) or "nothing"),
-            "hint": f"Load these before {month} 1 so dashboards have targets on day 1. {when}; turns red 7 days before the month starts.",
+            "hint": (f"Load these before {month} 1 so dashboards have targets on day 1. {when}; turns red 7 days before the month starts."
+                     if days_to > 0 else
+                     f"{tm:%B} has started, so dashboards are running without these targets. Load them now."),
         })
     ORPHAN_T = [[x["ticker"], x["types"]] for x in r["target_orphans"]]
     return {"TTYPES": TARGET_TYPES, "TG": TG, "ORPHAN_T": ORPHAN_T,

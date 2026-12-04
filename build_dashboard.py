@@ -14,7 +14,10 @@ Data flow on the built page:
               header; the API serves the refresh Lambda's S3 cache, or runs
               live if the cache is missing or unreadable. Never /cache/*
               directly: that path is outside the sign-in gate.
-  ?tmonth=  → live API with that Targets month (not cached)
+  ?tmonth=  → live API with that Targets month (not cached). The Targets
+              month/year pickers next to Concept set it: Apply with a new
+              month reloads the page with ?tmonth= (or without it when the
+              pick is the default month, so the cache serves it again)
   ?tpdays=  → after the default load, the 3rd-party rates panel re-runs
               /api/data-health/checks/third_party?tp_days=N (the picker
               in that panel does the same and keeps this param in step)
@@ -328,9 +331,8 @@ function renderStatic(){
     + _kpi(A.null_revenue_rows_7d, 'Null-revenue rows, last 7 days', A.null_revenue_rows_7d ? 'yellow' : null);
 
   // targets tab
-  const custom = new URLSearchParams(location.search).get('tmonth');
   $('#tgTitle').textContent = 'Targets loaded for ' + T.label;
-  $('#tgHint').textContent = `Check 14. Which stores are missing each target type for ${custom ? 'the selected month' : 'next month'}. `
+  $('#tgHint').textContent = `Check 14. Which stores are missing each target type for ${T.label} (pick another month next to Concept). `
     + (T.days_to > 0 ? `${T.short} 1 is ${T.days_to} day${T.days_to === 1 ? '' : 's'} away; a type that isn't complete turns red 7 days before the month starts.` : `${T.label} has started, so anything missing is red.`)
     + ' Click a card to list only the stores missing that type.';
 
@@ -480,6 +482,12 @@ async function initDashboard(){
   }
   try {
     _applyPayload(data);
+    // With no ?tmonth=, the API picked the default Targets month: adopt it so
+    // the pickers and the "is this the default?" test agree with the data.
+    if (!tmonth && D.META && D.META.target_month) {
+      DEFAULT_TMONTH = state.tmonth = pending.tmonth = D.META.target_month.slice(0, 7);
+      setTMonthSelects(state.tmonth); markDirty();
+    }
     renderAll();
     initDataCentral();
     _hideOverlay();
@@ -639,12 +647,16 @@ def main() -> None:
     # ── Step 4: Apply handler, Share link, top-level render calls ───────────
     html = _replace_text(
         html,
-        "$('#btnApply').onclick = () => { state.concept = pending.concept; state.win = pending.win; markDirty(); renderHeatmap(); renderMatrix(); if (typeof renderTargets==='function') renderTargets(); };",
+        "$('#btnApply').onclick = () => { if (pending.tmonth !== state.tmonth) toast('Mock data: the live page re-runs the targets check for ' + pending.tmonth); state.concept = pending.concept; state.win = pending.win; state.tmonth = pending.tmonth; markDirty(); renderHeatmap(); renderMatrix(); if (typeof renderTargets==='function') renderTargets(); };",
         "$('#btnApply').onclick = () => {\n"
-        "  state.concept = pending.concept; state.win = pending.win; markDirty();\n"
-        "  // the payload is network-wide, so filters re-render client-side; keep the URL in step for Share links\n"
+        "  const monthChanged = pending.tmonth !== state.tmonth;\n"
+        "  state.concept = pending.concept; state.win = pending.win; state.tmonth = pending.tmonth; markDirty();\n"
+        "  // concept/window re-render client-side (the payload is network-wide); keep the URL in step for Share links\n"
         "  const q = new URLSearchParams(location.search); q.set('concept', state.concept); q.set('win', state.win);\n"
+        "  if (state.tmonth !== DEFAULT_TMONTH) q.set('tmonth', state.tmonth); else q.delete('tmonth');\n"
         "  history.replaceState(null, '', location.pathname + '?' + q.toString());\n"
+        "  // a different Targets month changes the SQL: reload so initDashboard() runs the checks for it\n"
+        "  if (monthChanged) { location.reload(); return; }\n"
         "  if (!D.STORES) { toast('Data has not loaded yet'); return; }\n"
         "  renderHeatmap(); renderMatrix(); renderTargets(); renderNpsWeekly();\n"
         "};",
@@ -652,12 +664,11 @@ def main() -> None:
     )
     html = _replace_text(
         html,
-        "const p = new URLSearchParams({concept:state.concept, win:state.win});",
-        "const p = new URLSearchParams({concept:state.concept, win:state.win});\n"
-        "  const tm = new URLSearchParams(location.search).get('tmonth'); if (tm) p.set('tmonth', tm);\n"
+        "  if (state.tmonth !== DEFAULT_TMONTH) p.set('tmonth', state.tmonth);\n",
+        "  if (state.tmonth !== DEFAULT_TMONTH) p.set('tmonth', state.tmonth);\n"
         "  if (TP.days !== TP.default) p.set('tpdays', TP.days);\n"
-        "  if (SG && SG !== SG_LIST[0]) p.set('sg', SG.seller_id);",
-        "Share URL keeps a non-default target month",
+        "  if (SG && SG !== SG_LIST[0]) p.set('sg', SG.seller_id);\n",
+        "Share URL keeps a non-default 3rd-party window and seller",
     )
     html = _replace_text(html, "renderAttn();\n\n/* ---------- line charts", "\n/* ---------- line charts", "defer renderAttn()")
     html = _replace_text(html, "renderMatrix();\n\n/* ---------- unmapped reviews", "\n/* ---------- unmapped reviews", "defer renderMatrix()")

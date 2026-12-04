@@ -380,6 +380,9 @@ a { color: var(--accent); }
   <div class="filters">
     <label for="fConcept">Concept</label>
     <select id="fConcept"><option value="ALL">TEG + GBGS</option><option value="TEG">TEG only</option><option value="GBGS">GBGS only</option></select>
+    <label for="fTMonth">Targets month</label>
+    <select id="fTMonth"><option value="01">January</option><option value="02">February</option><option value="03">March</option><option value="04">April</option><option value="05">May</option><option value="06">June</option><option value="07">July</option><option value="08">August</option><option value="09">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select>
+    <select id="fTYear" aria-label="Targets year"></select>
     <label for="fWindow">Heatmap window</label>
     <select id="fWindow"><option value="14">14 days</option><option value="28" selected>28 days</option></select>
     <button class="primary" id="btnApply" disabled>Apply<span class="dirty" id="dirty"></span></button>
@@ -627,11 +630,11 @@ a { color: var(--accent); }
   <section class="pane" id="pane-targets">
     <div class="panel">
       <h2>Targets loaded for November 2026</h2>
-      <div class="hint">Check 14. Which stores are missing each target type for next month. Nov 1 is 12 days away; a type that isn't complete turns red 7 days before the month starts. Click a card to list only the stores missing that type.</div>
+      <div class="hint">Check 14. Which stores are missing each target type for the month picked above. Nov 1 is 12 days away; a type that isn't complete turns red 7 days before the month starts. Click a card to list only the stores missing that type.</div>
       <div class="legend">
         <span><i style="background:var(--cell-ok)"></i>Loaded</span>
-        <span><i style="background:var(--red)"></i>Missing (the store had one this month)</span>
-        <span><i style="border:1.5px solid var(--red);background:transparent"></i>Missing (none this month either: store may not be in the sheet)</span>
+        <span><i style="background:var(--red)"></i>Missing (the store had one the month before)</span>
+        <span><i style="border:1.5px solid var(--red);background:transparent"></i>Missing (none the month before either: store may not be in the sheet)</span>
         <span><i style="background:var(--cell-na)"></i>Doesn't apply (assumed: staff budget and staff HPG budget are TEG only)</span>
       </div>
       <div class="tcards" id="tcards"></div>
@@ -835,20 +838,35 @@ function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a
 const SEV_ORDER = {RED:0, YELLOW:1, GREEN:2};
 
 /* ---------- applied filter state (Apply-gated) ---------- */
-const state = { concept:'ALL', win:28 };
-const pending = { concept:'ALL', win:28 };
+/* Targets month (YYYY-MM): before the 15th, this month's targets; from the 15th on, next month's. */
+function defaultTargetMonth(d = new Date()){
+  const m = new Date(d.getFullYear(), d.getMonth() + (d.getDate() >= 15 ? 1 : 0), 1);
+  return m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0');
+}
+let DEFAULT_TMONTH = defaultTargetMonth();
+function setTMonthSelects(tm){
+  const y = +tm.slice(0, 4), now = new Date().getFullYear();
+  const years = [...new Set([now - 1, now, now + 1, y])].sort((a, b) => a - b);
+  $('#fTYear').innerHTML = years.map(v => `<option value="${v}">${v}</option>`).join('');
+  $('#fTYear').value = String(y); $('#fTMonth').value = tm.slice(5, 7);
+}
+const state = { concept:'ALL', win:28, tmonth:DEFAULT_TMONTH };
+const pending = { concept:'ALL', win:28, tmonth:DEFAULT_TMONTH };
 (function readUrl(){
   const p = new URLSearchParams(location.search);
   if (p.get('concept')) { state.concept = pending.concept = p.get('concept'); $('#fConcept').value = state.concept; }
   if (p.get('win')) { state.win = pending.win = +p.get('win'); $('#fWindow').value = String(state.win); }
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(p.get('tmonth') || '')) state.tmonth = pending.tmonth = p.get('tmonth');
+  setTMonthSelects(state.tmonth);
 })();
 function markDirty(){
-  const dirty = pending.concept !== state.concept || pending.win !== state.win;
+  const dirty = pending.concept !== state.concept || pending.win !== state.win || pending.tmonth !== state.tmonth;
   $('#btnApply').disabled = !dirty; $('#dirty').classList.toggle('on', dirty); $('#dirtyMsg').style.display = dirty ? 'inline' : 'none';
 }
 $('#fConcept').onchange = e => { pending.concept = e.target.value; markDirty(); };
 $('#fWindow').onchange = e => { pending.win = +e.target.value; markDirty(); };
-$('#btnApply').onclick = () => { state.concept = pending.concept; state.win = pending.win; markDirty(); renderHeatmap(); renderMatrix(); if (typeof renderTargets==='function') renderTargets(); };
+$('#fTMonth').onchange = $('#fTYear').onchange = () => { pending.tmonth = $('#fTYear').value + '-' + $('#fTMonth').value; markDirty(); };
+$('#btnApply').onclick = () => { if (pending.tmonth !== state.tmonth) toast('Mock data: the live page re-runs the targets check for ' + pending.tmonth); state.concept = pending.concept; state.win = pending.win; state.tmonth = pending.tmonth; markDirty(); renderHeatmap(); renderMatrix(); if (typeof renderTargets==='function') renderTargets(); };
 
 /* ---------- tabs ---------- */
 $$('.tab').forEach(t => t.onclick = () => {
@@ -1067,7 +1085,7 @@ function renderTargets(){
       <div class="tn">${t.label}</div><div class="ts">${t.src}${t.appl==='TEG'?' &middot; TEG only':''}</div>
       <div class="tv">${ok}<small> / ${app.length} stores</small></div>
       <div class="bar"><i style="width:${pct}%"></i></div>
-      ${chip} <span style="color:var(--muted);font-size:11px;margin-left:6px">${app.length-ok} missing${had? ', '+had+' had one this month':''}</span>
+      ${chip} <span style="color:var(--muted);font-size:11px;margin-left:6px">${app.length-ok} missing${had? ', '+had+' had one the month before':''}</span>
     </button>`;
   }).join('');
   $$('#tcards .tcard').forEach(b => b.onclick = () => { tFocus = tFocus===b.dataset.k ? null : b.dataset.k; renderTargets(); });
@@ -1292,6 +1310,7 @@ renderThirdParty();
 $('#btnTheme').onclick = () => { const h = document.documentElement; h.dataset.theme = h.dataset.theme==='dark' ? 'light' : 'dark'; };
 $('#btnShare').onclick = () => {
   const p = new URLSearchParams({concept:state.concept, win:state.win});
+  if (state.tmonth !== DEFAULT_TMONTH) p.set('tmonth', state.tmonth);
   const url = location.origin + location.pathname + '?' + p.toString();
   (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(()=>toast('Link copied')).catch(()=>toast(url));
 };
